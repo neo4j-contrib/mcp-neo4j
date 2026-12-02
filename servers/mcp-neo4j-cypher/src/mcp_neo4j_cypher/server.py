@@ -28,13 +28,34 @@ def _format_namespace(namespace: str) -> str:
         return ""
 
 
-async def _is_write_query(query: str, driver: AsyncDriver, database: str) -> bool:
-    """Check if the query is a write query by running EXPLAIN and inspecting the query type."""
-    explain_query = "EXPLAIN " + query
+async def _explain_query(query: str, driver: AsyncDriver, database: str):
+    """Run EXPLAIN on the query and return the result summary (query type and plan)."""
     _, summary, _ = await driver.execute_query(
-        query_=explain_query,
+        query_="EXPLAIN " + query,
         database_=database,
     )
+    return summary
+
+
+def _plan_operators(plan: Optional[dict[str, Any]]) -> set[str]:
+    """Collect the operator types used anywhere in an EXPLAIN plan tree.
+
+    Neo4j 5 reports operators as e.g. ``LoadCSV@neo4j``; the ``@database`` suffix is dropped.
+    """
+    operators: set[str] = set()
+    stack = [plan] if plan else []
+    while stack:
+        node = stack.pop()
+        if not node:
+            continue
+        operators.add(str(node.get("operatorType", "")).split("@", 1)[0])
+        stack.extend(node.get("children") or [])
+    return operators
+
+
+async def _is_write_query(query: str, driver: AsyncDriver, database: str) -> bool:
+    """Check if the query is a write query by running EXPLAIN and inspecting the query type."""
+    summary = await _explain_query(query, driver, database)
     # query_type is 'r', 'w', 'rw', or 's'; anything containing 'w' is a write
     return "w" in (summary.query_type or "")
 
@@ -193,8 +214,18 @@ def create_mcp_server(
     ) -> list[ToolResult]:
         """Execute a read Cypher query on the neo4j database."""
 
-        if await _is_write_query(query, neo4j_driver, database):
-            raise ValueError("Only MATCH queries are allowed for read-query")
+        summary = await _explain_query(query, neo4j_driver, database)
+        # query_type is 'r', 'w', 'rw', or 's'; anything containing 'w' is a write
+        if "w" in (summary.query_type or ""):
+            raise ValueError(
+                "Write queries are not allowed in read_neo4j_cypher. Use write_neo4j_cypher instead."
+            )
+        # LOAD CSV is classified as a read by Neo4j, but it makes the database server fetch
+        # a URL or file. In read-only mode this server should not be usable to trigger that.
+        if read_only and "LoadCSV" in _plan_operators(summary.plan):
+            raise ValueError(
+                "LOAD CSV is not allowed in read-only mode because it makes the Neo4j server fetch an external URL or file."
+            )
 
         try:
             query_obj = Query(query, timeout=float(read_timeout))

@@ -47,6 +47,9 @@ The server offers these core tools:
   - Returns: A JSON serialized result summary counter with `{ nodes_updated: number, relationships_created: number, ... }`
   - **Availability**: May be disabled by supplying --read-only as cli flag or `NEO4J_READ_ONLY=true` environment variable
 
+> [!NOTE]
+> `--read-only` also makes `read_neo4j_cypher` reject `LOAD CSV`, since that clause makes the Neo4j server itself fetch a URL or file. It does not otherwise restrict what the configured database user may read; use Neo4j's `LOAD` privileges and network policy for that.
+
 #### 🕸️ Schema Tools
 
 - `get_neo4j_schema`
