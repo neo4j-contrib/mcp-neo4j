@@ -54,6 +54,14 @@ async def mcp_server(async_neo4j_driver):
 
 
 @pytest_asyncio.fixture(scope="function")
+async def mcp_server_read_only(async_neo4j_driver):
+    """MCP server started in read-only mode."""
+    mcp = create_mcp_server(async_neo4j_driver, "neo4j", read_only=True)
+
+    return mcp
+
+
+@pytest_asyncio.fixture(scope="function")
 async def mcp_server_short_timeout(async_neo4j_driver):
     """MCP server with a very short timeout for testing timeout behavior."""
     mcp = create_mcp_server(async_neo4j_driver, "neo4j", read_timeout=0.01)

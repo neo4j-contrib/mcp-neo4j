@@ -157,3 +157,41 @@ async def test_timeout_configuration_passed_correctly(async_neo4j_driver):
 
     # The actual timeout values are used internally in Query objects,
     # so this test mainly verifies the parameter is accepted without error
+
+
+@pytest.mark.asyncio(loop_scope="function")
+async def test_read_only_rejects_load_csv(mcp_server_read_only: FastMCP):
+    """In read-only mode the read tool must not let LOAD CSV make the database fetch a URL."""
+    tool = await mcp_server_read_only.get_tool("read_neo4j_cypher")
+
+    queries = [
+        "LOAD CSV FROM 'http://127.0.0.1:9/never.csv' AS row RETURN row",
+        "/* c */ load csv with headers from 'http://127.0.0.1:9/never.csv' as row return row",
+        "UNWIND [1] AS i CALL () { LOAD CSV FROM 'http://127.0.0.1:9/never.csv' AS row RETURN row } RETURN row",
+        "RETURN 1 AS x UNION LOAD CSV FROM 'http://127.0.0.1:9/never.csv' AS row RETURN row[0] AS x",
+    ]
+    for query in queries:
+        with pytest.raises(Exception) as exc_info:
+            await tool.run(dict(query=query))
+        assert "read-only" in str(exc_info.value)
+
+
+@pytest.mark.asyncio(loop_scope="function")
+async def test_read_only_still_allows_reads(
+    mcp_server_read_only: FastMCP, init_data: Any
+):
+    tool = await mcp_server_read_only.get_tool("read_neo4j_cypher")
+    response = await tool.run(dict(query="MATCH (p:Person) RETURN count(p) AS c"))
+
+    result = json.loads(response.content[0].text)
+
+    assert result[0]["c"] == 3
+
+
+@pytest.mark.asyncio(loop_scope="function")
+async def test_read_only_rejects_writes(mcp_server_read_only: FastMCP):
+    tool = await mcp_server_read_only.get_tool("read_neo4j_cypher")
+
+    with pytest.raises(Exception) as exc_info:
+        await tool.run(dict(query="CREATE (n:Nope) RETURN n"))
+    assert "Write queries are not allowed" in str(exc_info.value)

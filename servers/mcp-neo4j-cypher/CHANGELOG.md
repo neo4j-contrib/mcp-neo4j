@@ -1,6 +1,7 @@
 ## Next
 
 ### Fixed
+* `read_neo4j_cypher` now rejects `LOAD CSV` when the server runs with `--read-only`, so a read-only server cannot be used to make the database fetch external URLs or files; the write-query error message now says what is actually checked
 * Default `schema_sample_size` to `1000` when CLI and env are unset so `get_neo4j_schema` does not interpolate `{sample: None}`
 
 ### Changed
