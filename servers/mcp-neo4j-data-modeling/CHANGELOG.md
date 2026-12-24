@@ -1,6 +1,7 @@
 ## Next
 
 ### Fixed
+* Keep regular properties with descriptions such as `Keyboard layout` when importing Arrows models.
 
 ### Changed
 * Update base image in Dockerfile to `python:3.13.8-slim`
