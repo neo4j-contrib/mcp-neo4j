@@ -39,6 +39,10 @@ def _generate_relationship_pattern(
     return f"(:{start_node_label})-[:{relationship_type}]->(:{end_node_label})"
 
 
+def _is_arrows_key(value: str) -> bool:
+    return value.rpartition("|")[2].strip().upper() == "KEY"
+
+
 class PropertySource(BaseModel):
     "The source of a property."
 
@@ -285,12 +289,12 @@ class Node(BaseModel):
         props = [
             Property.from_arrows({k: v})
             for k, v in arrows_node_dict["properties"].items()
-            if "KEY" not in v.upper()
+            if not _is_arrows_key(v)
         ]
         keys = [
             {k: v}
             for k, v in arrows_node_dict["properties"].items()
-            if "KEY" in v.upper()
+            if _is_arrows_key(v)
         ]
         key_prop = Property.from_arrows(keys[0]) if keys else None
         metadata = {
@@ -552,12 +556,12 @@ class Relationship(BaseModel):
         props = [
             Property.from_arrows({k: v})
             for k, v in arrows_relationship_dict["properties"].items()
-            if "KEY" not in v.upper()
+            if not _is_arrows_key(v)
         ]
         keys = [
             {k: v}
             for k, v in arrows_relationship_dict["properties"].items()
-            if "KEY" in v.upper()
+            if _is_arrows_key(v)
         ]
         key_prop = Property.from_arrows(keys[0]) if keys else None
         metadata = {

@@ -7,6 +7,27 @@ from pydantic import ValidationError
 from mcp_neo4j_data_modeling.data_model import DataModel, Node, Property, Relationship
 
 
+def test_arrows_key_marker_is_not_part_of_a_description():
+    layout = Property(name="layout", type="string", description="Keyboard layout")
+    key = Property(name="id", type="string", description="Device ID")
+    node = Node(label="Device", properties=[layout], key_property=key)
+    recovered = Node.from_arrows(node.to_arrows())
+    assert recovered.key_property == key
+    assert recovered.properties == [layout]
+
+    relationship = Relationship(
+        type="USES",
+        start_node_label="Person",
+        end_node_label="Device",
+        properties=[layout],
+    )
+    edge = Relationship.from_arrows(
+        relationship.to_arrows(), {"Person": "Person", "Device": "Device"}
+    )
+    assert edge.key_property is None
+    assert edge.properties == [layout]
+
+
 def test_node_add_property_new():
     """Test adding a new property to a node."""
     key_prop = Property(name="id", type="string", description="Unique identifier")
