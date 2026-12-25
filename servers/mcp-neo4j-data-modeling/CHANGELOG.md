@@ -1,6 +1,7 @@
 ## Next
 
 ### Fixed
+* Allow Arrows JSON imports to omit `style` on the graph, nodes, or relationships.
 
 ### Changed
 * Update base image in Dockerfile to `python:3.13.8-slim`

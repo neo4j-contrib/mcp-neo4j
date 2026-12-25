@@ -487,6 +487,21 @@ def test_data_model_to_arrows():
     assert arrows_data_model_dict["relationships"][0]["fromId"] == "Person"
 
 
+@pytest.mark.parametrize("collection", [None, "nodes", "relationships"])
+def test_arrows_import_without_style(arrows_data_model_dict, collection):
+    graph = arrows_data_model_dict
+    graph["nodes"][0]["style"] = {"node-color": "#2870c2"}
+    graph["relationships"][0]["style"] = {"arrow-color": "#a5abb6"}
+    target = graph if collection is None else graph[collection][0]
+    del target["style"]
+
+    exported = DataModel.from_arrows(graph).to_arrows_dict()
+
+    assert exported["style"] == graph.get("style", {})
+    for key in ("nodes", "relationships"):
+        assert exported[key][0]["style"] == graph[key][0].get("style", {})
+
+
 def test_data_model_arrows_round_trip(arrows_data_model_dict: dict[str, Any]):
     """Test converting a Data Model to an Arrows Data Model and back."""
     data_model = DataModel.from_arrows(arrows_data_model_dict)
