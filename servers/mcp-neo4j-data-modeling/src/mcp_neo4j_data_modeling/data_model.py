@@ -296,7 +296,7 @@ class Node(BaseModel):
         metadata = {
             "position": arrows_node_dict["position"],
             "caption": arrows_node_dict["caption"],
-            "style": arrows_node_dict["style"],
+            "style": arrows_node_dict.get("style", {}),
         }
         return cls(
             label=arrows_node_dict["labels"][0],
@@ -561,7 +561,7 @@ class Relationship(BaseModel):
         ]
         key_prop = Property.from_arrows(keys[0]) if keys else None
         metadata = {
-            "style": arrows_relationship_dict["style"],
+            "style": arrows_relationship_dict.get("style", {}),
         }
         return cls(
             type=arrows_relationship_dict["type"],
@@ -938,7 +938,7 @@ class DataModel(BaseModel):
             for r in arrows_data_model_dict["relationships"]
         ]
         metadata = {
-            "style": arrows_data_model_dict["style"],
+            "style": arrows_data_model_dict.get("style", {}),
         }
         return cls(nodes=nodes, relationships=relationships, metadata=metadata)
 
