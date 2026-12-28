@@ -156,7 +156,7 @@ def create_mcp_server(
 
             schema_clean = clean_schema(results_json[0].get("value"))
 
-            schema_clean_str = json.dumps(schema_clean, default=str)
+            schema_clean_str = json.dumps(schema_clean, default=str, ensure_ascii=False)
 
             return ToolResult(content=[TextContent(type="text", text=schema_clean_str)])
 
