@@ -444,6 +444,9 @@ async def main(
     
     # Create fulltext index
     await memory.create_fulltext_index()
+
+    # Create uniqueness constraint on entity names
+    await memory.create_uniqueness_constraint()
     
     # Configure security middleware
     custom_middleware = [

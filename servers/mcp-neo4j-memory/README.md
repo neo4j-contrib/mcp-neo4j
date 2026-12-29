@@ -14,7 +14,7 @@ The MCP server leverages Neo4j's graph database capabilities to create an interc
 
 ### 🕸️ Graph Schema
 
-* `Memory` - A node representing an entity with a name, type, and observations.
+* `Memory` - A node representing an entity with a name, type, and observations. Names are unique, enforced by a constraint that is created at startup.
 * `Relationship` - A relationship between two entities with a type.
 
 ### 🔍 Usage Example
@@ -58,6 +58,7 @@ The server offers these core tools:
 #### ♟️ Entity Management Tools
 - `create_entities`
    - Create multiple new entities in the knowledge graph
+   - If an entity already exists, the new observations are added to it
    - Input:
      - `entities`: Array of objects with:
        - `name` (string): Name of the entity

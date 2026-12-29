@@ -126,6 +126,21 @@ class Neo4jMemory:
             # Index might already exist, which is fine
             logger.debug(f"Fulltext index creation: {e}")
 
+    async def create_uniqueness_constraint(self):
+        """Ensure that entity names are unique, so that concurrent writes cannot create duplicates.
+
+        MERGE alone does not guarantee this. The server still starts if the constraint cannot be created.
+        """
+        try:
+            query = "CREATE CONSTRAINT memory_name_unique IF NOT EXISTS FOR (m:Memory) REQUIRE m.name IS UNIQUE"
+            await self.driver.execute_query(query, routing_control=RoutingControl.WRITE)
+            logger.info("Ensured uniqueness constraint on Memory names")
+        except Exception as e:
+            logger.warning(
+                "Could not create the uniqueness constraint on Memory names, concurrent writes may create duplicate "
+                f"entities. If there are duplicates already, merge them and restart the server. Cause: {e}"
+            )
+
     async def load_graph(self, filter_query: str = "*"):
         """Load the entire knowledge graph from Neo4j."""
         logger.info("Loading knowledge graph from Neo4j")
@@ -177,18 +192,28 @@ class Neo4jMemory:
         return KnowledgeGraph(entities=entities, relations=relations)
 
     async def create_entities(self, entities: List[Entity]) -> List[Entity]:
-        """Create multiple new entities in the knowledge graph."""
+        """Create entities, or add the new observations to those that already exist.
+
+        Returns the entities as they are stored afterwards.
+        """
         logger.info(f"Creating {len(entities)} entities")
+        stored: List[Entity] = []
         for entity in entities:
             query = f"""
             WITH $entity as entity
             MERGE (e:Memory {{ name: entity.name }})
-            SET e += entity {{ .type, .observations }}
+            SET e.type = entity.type,
+                e.observations = coalesce(e.observations, [])
+                    + [o IN entity.observations WHERE NOT o IN coalesce(e.observations, [])]
             SET e:`{entity.type}`
+            RETURN e.name AS name, e.type AS type, e.observations AS observations
             """
-            await self.driver.execute_query(query, {"entity": entity.model_dump()}, routing_control=RoutingControl.WRITE)
+            result = await self.driver.execute_query(
+                query, {"entity": entity.model_dump()}, routing_control=RoutingControl.WRITE
+            )
+            stored.extend(Entity(**record.data()) for record in result.records)
 
-        return entities
+        return stored
 
     async def create_relations(self, relations: List[Relation]) -> List[Relation]:
         """Create multiple new relations between entities."""
