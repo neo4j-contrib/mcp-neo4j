@@ -1,10 +1,14 @@
 ## Next
 
 ### Fixed
+* `create_entities` no longer replaces the observations of an existing entity. New observations are added to the existing ones, as the tool description says.
+* `create_entities` returns the entities as they are stored, instead of repeating the input.
+* Concurrent `create_entities` calls no longer create duplicate entities or lose observations.
 
 ### Changed
 
 ### Added
+* Uniqueness constraint `memory_name_unique` on `Memory.name`, created at startup. If the database already contains duplicate names, the server logs a warning and starts without it.
 
 ## v0.4.5
 

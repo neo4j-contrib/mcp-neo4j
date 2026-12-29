@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import os
 import pytest
 import pytest_asyncio
@@ -29,6 +31,7 @@ async def memory(neo4j_driver) -> Neo4jMemory:
     """Create a Neo4jMemory instance with the Neo4j driver."""
     mem = Neo4jMemory(neo4j_driver)
     await mem.create_fulltext_index()
+    await mem.create_uniqueness_constraint()
     return mem
 
 @pytest.mark.asyncio
@@ -55,6 +58,44 @@ async def test_create_and_read_entities(memory: Neo4jMemory):
     assert entities_by_name["Alice"].type == "Person"
     assert "Likes reading" in entities_by_name["Alice"].observations
     assert "Enjoys hiking" in entities_by_name["Bob"].observations
+
+@pytest.mark.asyncio
+async def test_create_entities_keeps_existing_observations(memory: Neo4jMemory):
+    await memory.create_entities([Entity(name="Alice", type="Person", observations=["Likes reading", "Lives in Rome"])])
+
+    result = await memory.create_entities([Entity(name="Alice", type="Person", observations=["Lives in Rome", "Has a dog"])])
+
+    expected = Entity(name="Alice", type="Person", observations=["Likes reading", "Lives in Rome", "Has a dog"])
+    assert result == [expected]
+    assert (await memory.find_memories_by_name(["Alice"])).entities == [expected]
+
+@pytest.mark.asyncio
+async def test_concurrent_create_entities(memory: Neo4jMemory):
+    """Concurrent calls for the same names create each entity once and keep all observations."""
+    names = [f"Entity {i}" for i in range(20)]
+    for name in names:
+        await asyncio.gather(*[
+            memory.create_entities([Entity(name=name, type="Concept", observations=[f"Observation {j}"])])
+            for j in range(6)
+        ])
+
+    entities = (await memory.find_memories_by_name(names)).entities
+    assert sorted(e.name for e in entities) == sorted(names)
+    assert all(sorted(e.observations) == [f"Observation {j}" for j in range(6)] for e in entities)
+
+@pytest.mark.asyncio
+async def test_uniqueness_constraint_with_existing_duplicates(memory: Neo4jMemory, caplog):
+    """Existing duplicates must not keep the server from starting, but have to be reported."""
+    await memory.driver.execute_query("DROP CONSTRAINT memory_name_unique")
+    await memory.driver.execute_query(
+        "UNWIND ['first', 'second'] AS o CREATE (:Memory {name: 'Alice', type: 'Person', observations: [o]})"
+    )
+
+    with caplog.at_level(logging.WARNING, logger="mcp_neo4j_memory"):
+        await memory.create_uniqueness_constraint()
+
+    assert "Could not create the uniqueness constraint" in caplog.text
+    assert len((await memory.find_memories_by_name(["Alice"])).entities) == 2
 
 @pytest.mark.asyncio
 async def test_create_and_read_relations(memory: Neo4jMemory):
